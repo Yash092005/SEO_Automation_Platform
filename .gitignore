@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# Node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Local databases and demo artefacts
+*.db
+*.db-shm
+*.db-wal
+seo_automation.db
+smoke_demo.db
+
+# Data migration artifacts — contain production data, never commit
+pg_data_import.sql
+pg_data_import_utf8.sql
+export_log.txt
+
+# Docker env (contains secrets)
+/.env
+
+# Local AI assistant settings
+.claude/
