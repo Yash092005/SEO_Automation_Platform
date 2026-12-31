@@ -400,12 +400,16 @@ class TestProductionGuards:
     def test_the_app_refuses_to_start_with_the_default_admin_password(self, monkeypatch):
         """A default bootstrap admin password in production would let anyone log in as admin."""
         import asyncio
+        from types import SimpleNamespace
 
         from app.main import lifespan
 
         monkeypatch.setattr("app.main.settings.environment", "production")
         monkeypatch.setattr("app.main.settings.secret_key", "a-properly-random-production-secret")
         monkeypatch.setattr("app.main.settings.bootstrap_admin_password", "password123")
+        monkeypatch.setattr(
+            "app.main.engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+        )
 
         async def run():
             async with lifespan(None):
@@ -416,6 +420,7 @@ class TestProductionGuards:
 
     def test_a_configured_secret_allows_startup(self, monkeypatch):
         import asyncio
+        from types import SimpleNamespace
 
         from app.main import lifespan
 
@@ -423,6 +428,9 @@ class TestProductionGuards:
         monkeypatch.setattr("app.main.settings.secret_key", "a-properly-random-production-secret")
         monkeypatch.setattr("app.main.settings.bootstrap_admin_email", "")
         monkeypatch.setattr("app.main.settings.bootstrap_admin_password", "a-properly-random-admin-password")
+        monkeypatch.setattr(
+            "app.main.engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+        )
 
         async def run():
             async with lifespan(None):
@@ -432,12 +440,16 @@ class TestProductionGuards:
 
     def test_existing_admin_allows_startup_with_default_password(self, monkeypatch, db, admin_user):
         import asyncio
+        from types import SimpleNamespace
 
         from app.main import lifespan
 
         monkeypatch.setattr("app.main.settings.environment", "production")
         monkeypatch.setattr("app.main.settings.secret_key", "a-properly-random-production-secret")
         monkeypatch.setattr("app.main.settings.bootstrap_admin_password", "password123")
+        monkeypatch.setattr(
+            "app.main.engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+        )
         monkeypatch.setattr("app.db.SessionLocal", lambda: db)
 
         async def run():

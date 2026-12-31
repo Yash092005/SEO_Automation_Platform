@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .config import settings
 from .core.errors import register_exception_handlers
 from .core.logging import configure_logging
-from .db import init_db
+from .db import check_database_health, engine, init_db
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -93,6 +94,10 @@ async def lifespan(_: FastAPI):
     if settings.is_production and settings.secret_key.startswith("dev-only"):
         raise RuntimeError(
             "SECRET_KEY must be set to a strong random value when ENVIRONMENT=production."
+        )
+    if settings.is_production and engine.dialect.name == "sqlite":
+        raise RuntimeError(
+            "SQLite is not permitted when ENVIRONMENT=production; configure PostgreSQL in DATABASE_URL."
         )
     if settings.is_production and (settings.bootstrap_admin_password or "password123") == "password123":
         # Only enforce if no administrator exists yet in the database.
@@ -196,8 +201,20 @@ def create_app() -> FastAPI:
             "docs": "/docs",
         }
 
-    @app.get("/health", tags=["system"])
-    def health() -> dict[str, str]:
+    @app.get("/health", tags=["system"], response_model=None)
+    def health() -> dict[str, str] | JSONResponse:
+        if settings.is_production:
+            ok, detail = check_database_health()
+            if not ok:
+                return JSONResponse(
+                    status_code=503,
+                    content={
+                        "status": "error",
+                        "version": app.version,
+                        "environment": settings.environment,
+                        "detail": detail,
+                    },
+                )
         return {"status": "ok", "version": app.version, "environment": settings.environment}
 
     return app

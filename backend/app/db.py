@@ -54,17 +54,40 @@ def _sqlite_engine(url: str = SQLITE_FALLBACK_URL) -> Engine:
 
 
 def create_resilient_engine() -> Engine:
-    """Build the engine, falling back to SQLite when PostgreSQL is unavailable."""
-    db_url = settings.database_url
+    """Build the database engine.
+
+    In local development and tests, falls back to SQLite when PostgreSQL is unconfigured or
+    unreachable. In production (``ENVIRONMENT=production``), fails fast instead of ever falling
+    back to ephemeral SQLite storage.
+    """
+    db_url = (settings.database_url or "").strip()
+    is_prod = settings.is_production
+
     if db_url.startswith("postgres://"):
         db_url = db_url.replace("postgres://", "postgresql+psycopg://", 1)
     elif db_url.startswith("postgresql://") and "+psycopg" not in db_url:
         db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
+    if not db_url:
+        if is_prod:
+            raise RuntimeError(
+                "DATABASE_URL must be configured with a PostgreSQL URL when ENVIRONMENT=production."
+            )
+        logger.info("DATABASE_URL is empty; using the local SQLite database.")
+        return _sqlite_engine()
+
     if db_url.startswith("sqlite"):
+        if is_prod:
+            raise RuntimeError(
+                "SQLite is not permitted when ENVIRONMENT=production; configure PostgreSQL in DATABASE_URL."
+            )
         return _sqlite_engine(db_url)
 
     if _is_placeholder_url(db_url):
+        if is_prod:
+            raise RuntimeError(
+                "DATABASE_URL still uses a placeholder value; configure a real PostgreSQL URL when ENVIRONMENT=production."
+            )
         logger.info("DATABASE_URL is unconfigured; using the local SQLite database.")
         return _sqlite_engine()
 
@@ -80,11 +103,35 @@ def create_resilient_engine() -> Engine:
             pass
         return engine
     except Exception as exc:
+        if is_prod:
+            raise RuntimeError(
+                f"Could not connect to PostgreSQL when ENVIRONMENT=production ({type(exc).__name__}). "
+                "Refusing to fall back to SQLite."
+            ) from exc
         logger.warning(
             "Could not connect to PostgreSQL (%s). Falling back to the local SQLite database.",
             exc,
         )
         return _sqlite_engine()
+
+
+def check_database_health(target_engine: Engine | None = None) -> tuple[bool, str]:
+    """Verify database connectivity and reject SQLite in production.
+
+    Returns ``(is_healthy, detail)`` without exposing credentials or connection strings.
+    """
+    import sqlalchemy as sa
+
+    eng = target_engine or engine
+    dialect = eng.dialect.name
+    if settings.is_production and dialect != "postgresql":
+        return False, f"Production database must be postgresql, got {dialect}."
+    try:
+        with eng.connect() as conn:
+            conn.execute(sa.text("SELECT 1"))
+    except Exception as exc:
+        return False, f"Database connectivity check failed ({type(exc).__name__})."
+    return True, "ok"
 
 
 engine = create_resilient_engine()

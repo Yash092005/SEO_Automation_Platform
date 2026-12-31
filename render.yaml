@@ -25,6 +25,12 @@ services:
       # going live. Never leave this as "*" in production — it disables CORS's origin check.
       - key: CORS_ORIGINS
         sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: FRONTEND_BASE_URL
+        sync: false
+      - key: RENDER_ENABLED
+        value: "false"
       # Update to this service's real Render URL once known (see DEPLOYMENT.md).
       - key: GOOGLE_REDIRECT_URI
         sync: false
@@ -34,11 +40,11 @@ services:
         generateValue: true
       # AI provider — required for the AI recommendation pipeline to run at all.
       - key: GROQ_MODEL
-        value: "llama-3.3-70b-versatile"
+        value: "openai/gpt-oss-120b"
       - key: ALLOW_REGISTRATION
-        value: "true"
+        value: "false"
       - key: LLM_PROVIDER
-        sync: false
+        value: "groq"
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
